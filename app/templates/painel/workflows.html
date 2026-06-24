@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Workflows – Painel{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="crudWorkflow()">
+    <div class="flex justify-between items-center gap-4">
+        <div>
+            <a href="/painel" class="text-blue-600 hover:text-blue-500 text-sm">← Painel</a>
+            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">🔗 Workflows</h1>
+            <p class="text-sm text-gray-500 dark:text-gray-400">Encadeie agentes em etapas. Um workflow ativo tem prioridade sobre o agente único.</p>
+        </div>
+        <button @click="abrir()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg">+ Novo Workflow</button>
+    </div>
+
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-gray-50 dark:bg-gray-750 text-gray-500 uppercase text-xs">
+                <tr>
+                    <th class="px-4 py-3 text-left">Nome</th>
+                    <th class="px-4 py-3 text-left">Papel</th>
+                    <th class="px-4 py-3 text-left">Etapas</th>
+                    <th class="px-4 py-3 text-left">Status</th>
+                    <th class="px-4 py-3 text-right">Ações</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                <template x-for="it in items" :key="it.id">
+                    <tr>
+                        <td class="px-4 py-3 font-medium" x-text="it.nome"></td>
+                        <td class="px-4 py-3 text-gray-500" x-text="it.papel"></td>
+                        <td class="px-4 py-3 text-gray-500" x-text="(it.etapas || []).length + ' etapa(s)'"></td>
+                        <td class="px-4 py-3"><span :class="it.ativo ? 'text-green-600 font-medium' : 'text-gray-400'" x-text="it.ativo ? 'Ativo' : 'Inativo'"></span></td>
+                        <td class="px-4 py-3 text-right space-x-3">
+                            <button @click="abrir(it)" class="text-blue-600 hover:text-blue-500">Editar</button>
+                            <button @click="excluir(it.id)" class="text-red-600 hover:text-red-500">Excluir</button>
+                        </td>
+                    </tr>
+                </template>
+                <tr x-show="!loading && items.length === 0"><td colspan="5" class="px-4 py-8 text-center text-gray-400">Nenhum workflow cadastrado.</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div x-show="modalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" @click.self="modalOpen=false">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+            <h2 class="text-lg font-bold mb-4" x-text="editId ? 'Editar Workflow' : 'Novo Workflow'"></h2>
+            <form @submit.prevent="salvar()" class="space-y-3">
+                <div>
+                    <label class="block text-sm font-medium">Nome</label>
+                    <input x-model="form.nome" required class="mt-1 w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium">Descrição</label>
+                    <input x-model="form.descricao" class="mt-1 w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm font-medium">Papel</label>
+                        <input x-model="form.papel" class="mt-1 w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm">
+                    </div>
+                    <label class="flex items-center gap-2 text-sm mt-6"><input type="checkbox" x-model="form.ativo"> Ativo</label>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center">
+                        <label class="block text-sm font-medium">Etapas (ordem de execução)</label>
+                        <button type="button" @click="addEtapa()" class="text-blue-600 hover:text-blue-500 text-sm">+ etapa</button>
+                    </div>
+                    <div class="mt-1 space-y-2">
+                        <template x-for="(et, idx) in form.etapas" :key="idx">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs text-gray-400 w-5" x-text="(idx+1)+'.'"></span>
+                                <select x-model.number="et.agente_id" class="flex-1 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm">
+                                    <option :value="null">— agente —</option>
+                                    <template x-for="a in agentes" :key="a.id">
+                                        <option :value="a.id" x-text="a.nome"></option>
+                                    </template>
+                                </select>
+                                <button type="button" @click="moverEtapa(idx,-1)" class="text-gray-400 hover:text-gray-600" :disabled="idx===0">▲</button>
+                                <button type="button" @click="moverEtapa(idx,1)" class="text-gray-400 hover:text-gray-600" :disabled="idx===form.etapas.length-1">▼</button>
+                                <button type="button" @click="form.etapas.splice(idx,1)" class="text-red-600 hover:text-red-500">✕</button>
+                            </div>
+                        </template>
+                        <p x-show="form.etapas.length === 0" class="text-xs text-gray-400">Sem etapas — adicione ao menos uma.</p>
+                    </div>
+                </div>
+
+                <p x-show="erro" x-text="erro" class="text-sm text-red-600" x-cloak></p>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" @click="modalOpen=false" class="px-4 py-2 text-sm text-gray-600 dark:text-gray-300">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 text-sm text-white bg-blue-600 hover:bg-blue-700 rounded-lg">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function crudWorkflow() {
+    return {
+        items: [], agentes: [], loading: true, modalOpen: false, editId: null, erro: '',
+        form: {}, base: '/api/v1/config/workflows',
+        init() { this.load(); },
+        async load() {
+            this.loading = true;
+            try {
+                const [w, a] = await Promise.all([fetch(this.base), fetch('/api/v1/config/agentes')]);
+                this.items = w.ok ? await w.json() : [];
+                this.agentes = a.ok ? await a.json() : [];
+            } catch(e) { this.items = []; }
+            this.loading = false;
+        },
+        abrir(it) {
+            this.erro = '';
+            this.editId = it ? it.id : null;
+            const etapas = it ? (it.etapas || []).map(e => ({ agente_id: e.agente_id, nome: e.nome || '' })) : [];
+            this.form = it ? {...it, etapas} : { nome: '', descricao: '', papel: 'analise_oportunidade', etapas: [], ativo: false };
+            this.modalOpen = true;
+        },
+        addEtapa() { this.form.etapas.push({ agente_id: null, nome: '' }); },
+        moverEtapa(idx, dir) {
+            const j = idx + dir;
+            if (j < 0 || j >= this.form.etapas.length) return;
+            const tmp = this.form.etapas[idx];
+            this.form.etapas[idx] = this.form.etapas[j];
+            this.form.etapas[j] = tmp;
+        },
+        async salvar() {
+            this.erro = '';
+            const etapasValidas = this.form.etapas.filter(e => e.agente_id);
+            if (etapasValidas.length === 0) { this.erro = 'Adicione ao menos uma etapa com agente.'; return; }
+            const corpo = {
+                nome: this.form.nome, descricao: this.form.descricao, papel: this.form.papel,
+                ativo: this.form.ativo,
+                etapas: etapasValidas.map((e, i) => {
+                    const ag = this.agentes.find(a => a.id === e.agente_id);
+                    return { ordem: i + 1, agente_id: e.agente_id, nome: ag ? ag.nome : '' };
+                }),
+            };
+            const metodo = this.editId ? 'PATCH' : 'POST';
+            const url = this.editId ? `${this.base}/${this.editId}` : this.base;
+            try {
+                const r = await fetch(url, { method: metodo, headers: {'Content-Type':'application/json'}, body: JSON.stringify(corpo) });
+                if (r.ok) { this.modalOpen = false; this.$dispatch('showToast',{message:'Salvo',type:'success'}); this.load(); }
+                else { const d = await r.json(); this.erro = typeof d.detail==='string' ? d.detail : JSON.stringify(d.detail); }
+            } catch(e) { this.erro = 'Erro de conexão'; }
+        },
+        async excluir(id) {
+            if (!confirm('Excluir este workflow?')) return;
+            const r = await fetch(`${this.base}/${id}`, { method: 'DELETE' });
+            if (r.ok) { this.$dispatch('showToast',{message:'Excluído',type:'success'}); this.load(); }
+        }
+    }
+}
+</script>
+{% endblock %}

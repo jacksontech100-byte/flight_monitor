@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Oportunidades – Travel Deal Agent{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="oportunidadesList()">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900 dark:text-white">🎯 Oportunidades</h1>
+            <p class="mt-1 text-gray-600 dark:text-gray-400">
+                Passagens abaixo da média, analisadas pelo agente
+            </p>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+        <div class="flex flex-wrap gap-3 items-center">
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Score mínimo:</span>
+            <select x-model.number="scoreMin" @change="load()"
+                    class="px-3 py-1.5 rounded-lg text-sm bg-gray-100 dark:bg-gray-700 border-0">
+                <option :value="0">Todos</option>
+                <option :value="50">50+</option>
+                <option :value="70">70+ (oportunidades)</option>
+                <option :value="85">85+ (imperdíveis)</option>
+            </select>
+
+            <!-- Filtro por local (autocomplete) -->
+            <div class="relative ml-auto w-full sm:w-72" x-data="localAutocomplete('/api/v1/locais/cidades','cidade')"
+                 x-modelable="valor" x-model="busca" @click.outside="open=false">
+                <input x-model="query" @input="onInput()" @focus="open = results.length>0"
+                       type="text" autocomplete="off" placeholder="Filtrar por cidade / rota..."
+                       class="w-full px-3 py-1.5 rounded-lg text-sm bg-gray-100 dark:bg-gray-700 border-0">
+                <button type="button" x-show="busca" x-cloak @click="query=''; valor=''"
+                        class="absolute right-2 top-1.5 text-gray-400 hover:text-gray-600">✕</button>
+                <div x-show="open" x-cloak class="absolute z-30 mt-1 w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-lg max-h-52 overflow-auto">
+                    <template x-for="item in results" :key="item.cidade + item.nome">
+                        <button type="button" @click="pick(item)" x-text="rotulo(item)"
+                                class="block w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700"></button>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading -->
+    <div x-show="loading" class="p-8 text-center text-gray-500">
+        <svg class="animate-spin h-8 w-8 mx-auto text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+        <p class="mt-2">Analisando oportunidades...</p>
+    </div>
+
+    <!-- Vazio -->
+    <div x-show="!loading && items.length === 0" x-cloak
+         class="p-12 text-center text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
+        <span class="text-5xl block mb-4">🔍</span>
+        <p class="text-lg font-medium">Nenhuma oportunidade encontrada</p>
+        <p class="text-sm mt-1">O agente registra oportunidades conforme novos preços são coletados.</p>
+    </div>
+
+    <!-- Cards -->
+    <div x-show="!loading && items.length > 0" x-cloak class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <template x-for="op in items" :key="op.id">
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-5 flex flex-col">
+                <div class="flex justify-between items-start gap-3">
+                    <span class="text-xs font-medium uppercase tracking-wide text-gray-400">✈️ Passagem</span>
+                    <span :class="badge(op.classificacao)"
+                          class="px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap"
+                          x-text="'score ' + op.score"></span>
+                </div>
+                <h3 class="mt-2 font-semibold text-gray-900 dark:text-white" x-text="op.titulo"></h3>
+                <p class="mt-1 text-2xl font-bold text-blue-600 dark:text-blue-400"
+                   x-text="'R$ ' + Number(op.preco).toLocaleString('pt-BR', {minimumFractionDigits: 2})"></p>
+                <p class="mt-2 text-sm text-gray-600 dark:text-gray-300 flex-1">💡 <span x-text="op.justificativa"></span></p>
+                <div class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700 flex justify-between items-center text-xs text-gray-400">
+                    <span x-text="op.classificacao + ' · ' + op.provider"></span>
+                    <a x-show="op.url" :href="op.url" target="_blank" rel="noopener"
+                       class="text-blue-600 hover:text-blue-500 font-medium">Ver oferta →</a>
+                </div>
+            </div>
+        </template>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function oportunidadesList() {
+    return {
+        items: [],
+        tipo: null,
+        scoreMin: 0,
+        busca: '',
+        loading: true,
+
+        init() {
+            this.$watch('busca', () => this.load());
+            this.load();
+        },
+
+        badge(c) {
+            return {
+                imperdivel: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+                boa: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+                razoavel: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
+                ignorar: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
+            }[c] || 'bg-gray-100 text-gray-600';
+        },
+
+        async load() {
+            this.loading = true;
+            let url = `/api/v1/oportunidades/?limite=60&score_min=${this.scoreMin}&tipo=passagem`;
+            if (this.busca) url += `&busca=${encodeURIComponent(this.busca)}`;
+            try {
+                const resp = await fetch(url);
+                this.items = resp.ok ? await resp.json() : [];
+            } catch (e) {
+                console.error(e);
+                this.items = [];
+            }
+            this.loading = false;
+        }
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Tools – Painel{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="crudTool()">
+    <div>
+        <a href="/painel" class="text-blue-600 hover:text-blue-500 text-sm">← Painel</a>
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">🧰 Tools</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+            As tools são definidas no código; aqui você ativa/desativa e ajusta parâmetros.
+        </p>
+    </div>
+
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-gray-50 dark:bg-gray-750 text-gray-500 uppercase text-xs">
+                <tr>
+                    <th class="px-4 py-3 text-left">Tool</th>
+                    <th class="px-4 py-3 text-left">Descrição</th>
+                    <th class="px-4 py-3 text-left">Habilitada</th>
+                    <th class="px-4 py-3 text-right">Ações</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                <template x-for="it in items" :key="it.id">
+                    <tr>
+                        <td class="px-4 py-3 font-mono font-medium" x-text="it.nome"></td>
+                        <td class="px-4 py-3 text-gray-500" x-text="it.descricao || '—'"></td>
+                        <td class="px-4 py-3">
+                            <input type="checkbox" :checked="it.habilitada" @change="toggle(it)">
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                            <button @click="abrir(it)" class="text-blue-600 hover:text-blue-500">Parâmetros</button>
+                        </td>
+                    </tr>
+                </template>
+                <tr x-show="!loading && items.length === 0"><td colspan="4" class="px-4 py-8 text-center text-gray-400">Nenhuma tool registrada.</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div x-show="modalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" @click.self="modalOpen=false">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-lg p-6">
+            <h2 class="text-lg font-bold mb-4">Parâmetros — <span class="font-mono" x-text="form.nome"></span></h2>
+            <form @submit.prevent="salvar()" class="space-y-3">
+                <div>
+                    <label class="block text-sm font-medium">Descrição</label>
+                    <input x-model="form.descricao" class="mt-1 w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium">Parâmetros (JSON)</label>
+                    <textarea x-model="paramsTexto" rows="6"
+                              class="mt-1 w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm font-mono"></textarea>
+                </div>
+                <p x-show="erro" x-text="erro" class="text-sm text-red-600" x-cloak></p>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" @click="modalOpen=false" class="px-4 py-2 text-sm text-gray-600 dark:text-gray-300">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 text-sm text-white bg-blue-600 hover:bg-blue-700 rounded-lg">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function crudTool() {
+    return {
+        items: [], loading: true, modalOpen: false, erro: '',
+        form: {}, paramsTexto: '{}', base: '/api/v1/config/tools',
+        init() { this.load(); },
+        async load() {
+            this.loading = true;
+            try { const r = await fetch(this.base); this.items = r.ok ? await r.json() : []; }
+            catch(e) { this.items = []; }
+            this.loading = false;
+        },
+        async toggle(it) {
+            const r = await fetch(`${this.base}/${it.id}`, {
+                method: 'PATCH', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ habilitada: !it.habilitada }) });
+            if (r.ok) { this.$dispatch('showToast',{message:'Atualizado',type:'success'}); this.load(); }
+        },
+        abrir(it) {
+            this.erro = '';
+            this.form = {...it};
+            this.paramsTexto = JSON.stringify(it.parametros || {}, null, 2);
+            this.modalOpen = true;
+        },
+        async salvar() {
+            this.erro = '';
+            let params;
+            try { params = JSON.parse(this.paramsTexto || '{}'); }
+            catch(e) { this.erro = 'JSON de parâmetros inválido'; return; }
+            const r = await fetch(`${this.base}/${this.form.id}`, {
+                method: 'PATCH', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ descricao: this.form.descricao, parametros: params }) });
+            if (r.ok) { this.modalOpen = false; this.$dispatch('showToast',{message:'Salvo',type:'success'}); this.load(); }
+            else { const d = await r.json(); this.erro = typeof d.detail==='string' ? d.detail : JSON.stringify(d.detail); }
+        }
+    }
+}
+</script>
+{% endblock %}

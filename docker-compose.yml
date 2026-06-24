@@ -1,0 +1,122 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: flight_monitor_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-flight_monitor}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flight_monitor_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-flight_monitor}
+    # Em VM com IP público, NÃO exponha o banco à internet: só ao próprio host.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-flight_monitor}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  redis:
+    image: redis:7-alpine
+    container_name: flight_monitor_redis
+    restart: unless-stopped
+    # Acessível só pelo host da VM (containers usam a rede interna do compose).
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '0.2'
+          memory: 128M
+
+  api:
+    build:
+      context: .
+      target: api
+    container_name: flight_monitor_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-flight_monitor}:${POSTGRES_PASSWORD:-flight_monitor_secret}@postgres:5432/${POSTGRES_DB:-flight_monitor}
+      - REDIS_URL=redis://redis:6379/0
+      # Dispara migrations + seed do admin no entrypoint (apenas este serviço).
+      - RUN_MIGRATIONS=1
+    ports:
+      - "8000:8000"
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  worker:
+    build:
+      context: .
+      target: worker
+    container_name: flight_monitor_worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-flight_monitor}:${POSTGRES_PASSWORD:-flight_monitor_secret}@postgres:5432/${POSTGRES_DB:-flight_monitor}
+      - REDIS_URL=redis://redis:6379/0
+    command: taskiq worker app.workers.tasks:broker --workers 1
+    # O worker do playwright pode consumir mais memoria por causa do Chromium
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
+  scheduler:
+    build:
+      context: .
+      target: api
+    container_name: flight_monitor_scheduler
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-flight_monitor}:${POSTGRES_PASSWORD:-flight_monitor_secret}@postgres:5432/${POSTGRES_DB:-flight_monitor}
+      - REDIS_URL=redis://redis:6379/0
+    command: taskiq scheduler app.workers.tasks:scheduler
+    deploy:
+      resources:
+        limits:
+          cpus: '0.2'
+          memory: 128M
+
+volumes:
+  pg_data:
+  redis_data:

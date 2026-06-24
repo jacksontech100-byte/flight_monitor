@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Painel de Configuração – Travel Deal Agent{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div>
+        <h1 class="text-3xl font-bold text-gray-900 dark:text-white">⚙️ Painel de Configuração</h1>
+        <p class="mt-1 text-gray-600 dark:text-gray-400">
+            Configure os LLMs, prompts, tools, agentes e workflows do agente de oportunidades.
+        </p>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {% set cards = [
+            ('/painel/llms', '🧠', 'LLMs', 'Modelos de linguagem: provider, modelo, credenciais.'),
+            ('/painel/prompts', '📝', 'Prompts', 'Instruções (system prompt) reutilizáveis.'),
+            ('/painel/agentes', '🤖', 'Agentes', 'LLM + prompt + tools + parâmetros de cada agente.'),
+            ('/painel/tools', '🧰', 'Tools', 'Ferramentas registradas — ative/desative e parametrize.'),
+            ('/painel/workflows', '🔗', 'Workflows', 'Encadeie agentes em etapas sequenciais.'),
+        ] %}
+        {% for url, icone, titulo, desc in cards %}
+        <a href="{{ url }}" class="block bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 hover:border-blue-500 transition">
+            <div class="text-3xl">{{ icone }}</div>
+            <h2 class="mt-2 text-lg font-semibold text-gray-900 dark:text-white">{{ titulo }}</h2>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ desc }}</p>
+        </a>
+        {% endfor %}
+    </div>
+
+    <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-4 text-sm text-blue-800 dark:text-blue-300">
+        ℹ️ As alterações valem no próximo ciclo de análise. Um agente precisa de um
+        <strong>LLM</strong> e um <strong>prompt</strong>. Se houver um workflow
+        <strong>ativo</strong>, ele tem prioridade sobre o agente único.
+    </div>
+</div>
+{% endblock %}

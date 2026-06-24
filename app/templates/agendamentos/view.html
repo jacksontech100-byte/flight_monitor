@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}Agendamento {{ agendamento.origem }}→{{ agendamento.destino }} – Flight Monitor{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6" x-data="viewAgendamento()">
+    <div class="mb-6">
+        <a href="/agendamentos" class="text-blue-600 hover:text-blue-500 text-sm">← Voltar aos agendamentos</a>
+    </div>
+
+    <!-- Info card -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <div class="flex flex-col sm:flex-row justify-between items-start gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
+                    ✈️ {{ agendamento.origem }} → {{ agendamento.destino }}
+                </h1>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium {{ 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' if agendamento.ativo else 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400' }}">
+                        {{ 'Ativo' if agendamento.ativo else 'Inativo' }}
+                    </span>
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium {{ 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400' if agendamento.tipo == 'recorrente' else 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400' }}">
+                        {{ agendamento.tipo|capitalize }}
+                    </span>
+                </div>
+            </div>
+            <div class="flex space-x-2">
+                <button @click="buscarAgora()" :disabled="buscandoAgora" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-lg text-sm font-medium transition">
+                    <span x-show="!buscandoAgora">🔎 Buscar agora</span>
+                    <span x-show="buscandoAgora" x-cloak>Buscando…</span>
+                </button>
+                <a href="/agendamentos/{{ agendamento.id }}/editar" class="px-4 py-2 bg-yellow-500 hover:bg-yellow-600 text-white rounded-lg text-sm font-medium transition">Editar</a>
+                <button @click="toggleActive()" class="px-4 py-2 {{ 'bg-gray-500 hover:bg-gray-600' if agendamento.ativo else 'bg-green-500 hover:bg-green-600' }} text-white rounded-lg text-sm font-medium transition">
+                    {{ 'Desativar' if agendamento.ativo else 'Ativar' }}
+                </button>
+                <button @click="deleteAgendamento()" class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition">Excluir</button>
+            </div>
+        </div>
+
+        <div class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-6 text-sm">
+            <div>
+                <p class="text-gray-500 dark:text-gray-400">Data de Ida</p>
+                <p class="mt-1 font-medium text-gray-900 dark:text-white">{{ agendamento.data_ida.strftime('%d/%m/%Y') }}</p>
+            </div>
+            <div>
+                <p class="text-gray-500 dark:text-gray-400">Data de Volta</p>
+                <p class="mt-1 font-medium text-gray-900 dark:text-white">{{ agendamento.data_volta.strftime('%d/%m/%Y') if agendamento.data_volta else '—' }}</p>
+            </div>
+            <div>
+                <p class="text-gray-500 dark:text-gray-400">Preço Máximo</p>
+                <p class="mt-1 font-medium text-gray-900 dark:text-white">{{ 'R$ %.2f'|format(agendamento.preco_maximo) if agendamento.preco_maximo else '—' }}</p>
+            </div>
+            <div>
+                <p class="text-gray-500 dark:text-gray-400">Frequência</p>
+                <p class="mt-1 font-medium text-gray-900 dark:text-white">{{ agendamento.frequencia }} min</p>
+            </div>
+        </div>
+
+        {% if agendamento.proxima_execucao %}
+        <div class="mt-4 text-sm text-gray-500 dark:text-gray-400">
+            Próxima execução: {{ agendamento.proxima_execucao.strftime('%d/%m/%Y %H:%M') }}
+        </div>
+        {% endif %}
+        <div class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+            Criado em: {{ agendamento.criado_em.strftime('%d/%m/%Y %H:%M') }}
+        </div>
+    </div>
+
+    <!-- Passagens encontradas -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div class="p-6 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <div>
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Passagens Encontradas</h2>
+                <p class="text-sm text-gray-500 dark:text-gray-400">Resultados das buscas realizadas para esta rota/data</p>
+            </div>
+            <label class="text-sm text-gray-600 dark:text-gray-300 inline-flex items-center gap-2">
+                <input type="checkbox" x-model="apenasPromocoes" @change="carregarPassagens()" class="rounded">
+                Apenas promoções
+            </label>
+        </div>
+
+        <div x-show="carregandoPassagens" class="p-8 text-center text-gray-500">
+            <svg class="animate-spin h-8 w-8 mx-auto text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+            <p class="mt-2">Carregando passagens…</p>
+        </div>
+
+        <div x-show="!carregandoPassagens && passagens.length === 0" class="p-8 text-center text-gray-500 dark:text-gray-400" x-cloak>
+            <span class="text-4xl block mb-3">📊</span>
+            <p>Nenhuma passagem encontrada ainda.</p>
+            <p class="mt-2 text-sm">Clique em <strong>Buscar agora</strong> para disparar uma busca imediata.</p>
+        </div>
+
+        <div x-show="!carregandoPassagens && passagens.length > 0" x-cloak class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50 dark:bg-gray-750 text-gray-500 dark:text-gray-400 uppercase text-xs">
+                    <tr>
+                        <th class="px-6 py-3 text-left">Companhia</th>
+                        <th class="px-6 py-3 text-left">Horário</th>
+                        <th class="px-6 py-3 text-left">Preço</th>
+                        <th class="px-6 py-3 text-left">Fonte</th>
+                        <th class="px-6 py-3 text-left">Busca</th>
+                        <th class="px-6 py-3 text-right">Link</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    <template x-for="p in passagens" :key="p.id">
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-750">
+                            <td class="px-6 py-3 font-medium text-gray-900 dark:text-white">
+                                <span x-text="p.companhia"></span>
+                                <span x-show="p.eh_promocao" class="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">Promoção</span>
+                            </td>
+                            <td class="px-6 py-3 text-gray-600 dark:text-gray-400" x-text="p.horario ? p.horario.slice(0, 5) : '—'"></td>
+                            <td class="px-6 py-3 text-gray-900 dark:text-white font-semibold" x-text="'R$ ' + Number(p.preco).toFixed(2)"></td>
+                            <td class="px-6 py-3 text-xs text-gray-500 dark:text-gray-400" x-text="p.fonte"></td>
+                            <td class="px-6 py-3 text-xs text-gray-500 dark:text-gray-400" x-text="formatTimestamp(p.data_busca)"></td>
+                            <td class="px-6 py-3 text-right">
+                                <a x-show="p.url" :href="p.url" target="_blank" rel="noopener" class="text-blue-600 hover:text-blue-500 text-sm font-medium">Abrir</a>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function viewAgendamento() {
+    return {
+        passagens: [],
+        carregandoPassagens: true,
+        apenasPromocoes: false,
+        buscandoAgora: false,
+
+        // Dados injetados pelo Jinja para filtrar passagens pela rota+data.
+        origem: '{{ agendamento.origem }}',
+        destino: '{{ agendamento.destino }}',
+        dataIda: '{{ agendamento.data_ida.isoformat() }}',
+
+        init() {
+            this.carregarPassagens();
+        },
+
+        async carregarPassagens() {
+            this.carregandoPassagens = true;
+            const params = new URLSearchParams({
+                origem: this.origem,
+                destino: this.destino,
+                data_min: this.dataIda,
+                data_max: this.dataIda,
+                limite: 200,
+            });
+            if (this.apenasPromocoes) params.append('apenas_promocoes', 'true');
+            try {
+                const resp = await fetch('/api/v1/passagens/?' + params.toString());
+                if (resp.ok) {
+                    const data = await resp.json();
+                    this.passagens = (data || []).sort((a, b) => Number(a.preco) - Number(b.preco));
+                }
+            } catch (e) {
+                console.error('Erro ao carregar passagens:', e);
+            }
+            this.carregandoPassagens = false;
+        },
+
+        formatTimestamp(s) {
+            if (!s) return '';
+            const d = new Date(s);
+            return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+        },
+
+        async buscarAgora() {
+            this.buscandoAgora = true;
+            try {
+                // Marca o agendamento como ativo+imediato para o worker pegar,
+                // depois o worker re-desativa se o tipo era imediato.
+                const resp = await fetch('/api/v1/agendamentos/{{ agendamento.id }}/buscar', {
+                    method: 'POST',
+                });
+                if (resp.ok) {
+                    this.$dispatch('showToast', {message: 'Busca enfileirada — atualize a página em alguns instantes.', type: 'success'});
+                    // Recarrega passagens com pequeno delay (worker leva alguns segundos).
+                    setTimeout(() => this.carregarPassagens(), 4000);
+                } else {
+                    this.$dispatch('showToast', {message: 'Falha ao disparar busca (worker rodando?).', type: 'error'});
+                }
+            } catch (e) {
+                this.$dispatch('showToast', {message: 'Erro ao disparar busca.', type: 'error'});
+            }
+            this.buscandoAgora = false;
+        },
+
+        async toggleActive() {
+            const resp = await fetch('/api/v1/agendamentos/{{ agendamento.id }}', {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ativo: {{ 'false' if agendamento.ativo else 'true' }}})
+            });
+            if (resp.ok) window.location.reload();
+        },
+        async deleteAgendamento() {
+            if (!confirm('Excluir este agendamento?')) return;
+            const resp = await fetch('/api/v1/agendamentos/{{ agendamento.id }}', {method: 'DELETE'});
+            if (resp.ok) window.location.href = '/agendamentos';
+        }
+    }
+}
+</script>
+{% endblock %}

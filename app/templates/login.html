@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Login – Flight Monitor{% endblock %}
+
+{% block content %}
+<div class="flex min-h-[70vh] items-center justify-center" x-data="loginForm()">
+    <div class="w-full max-w-md">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8">
+            <div class="text-center mb-8">
+                <span class="text-4xl">✈️</span>
+                <h2 class="mt-4 text-2xl font-bold text-gray-900 dark:text-white">Entrar no Flight Monitor</h2>
+                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Monitore passagens e encontre promoções</p>
+            </div>
+
+            <form @submit.prevent="submit()" class="space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">E-mail</label>
+                    <input type="email" x-model="email" required
+                           class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+                           placeholder="seu@email.com">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Senha</label>
+                    <input type="password" x-model="password" required
+                           class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+                           placeholder="••••••••">
+                </div>
+
+                <p x-show="error" x-text="error" class="text-sm text-red-600 dark:text-red-400" x-cloak></p>
+
+                <button type="submit" :disabled="loading"
+                        class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-medium rounded-lg transition flex items-center justify-center">
+                    <svg x-show="loading" class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                    <span x-text="loading ? 'Entrando...' : 'Entrar'"></span>
+                </button>
+            </form>
+
+            <p class="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
+                Não tem conta? <a href="/register" class="text-blue-600 hover:text-blue-500 font-medium">Cadastre-se</a>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loginForm() {
+    return {
+        email: '',
+        password: '',
+        error: '',
+        loading: false,
+        async submit() {
+            this.loading = true;
+            this.error = '';
+            try {
+                const resp = await fetch('/api/v1/auth/login', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({email: this.email, password: this.password})
+                });
+                if (!resp.ok) {
+                    const data = await resp.json();
+                    this.error = data.detail || 'Erro ao fazer login';
+                    return;
+                }
+                window.location.href = '/dashboard';
+            } catch (e) {
+                this.error = 'Erro de conexão';
+            } finally {
+                this.loading = false;
+            }
+        }
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,65 @@
+# ── Web Framework ────────────────────────────────────────────────
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.7.0
+pydantic-settings>=2.3.0
+email-validator>=2.1.0
+
+# ── Banco de Dados ──────────────────────────────────────────────
+sqlalchemy[asyncio]>=2.0.30
+asyncpg>=0.29.0
+psycopg2-binary>=2.9.9
+alembic>=1.13.0
+greenlet>=3.0.0
+
+# ── Redis ───────────────────────────────────────────────────────
+redis>=5.0.0
+
+# ── Task Queue ──────────────────────────────────────────────────
+taskiq>=0.11.0
+taskiq-redis>=1.0.0
+
+# ── HTTP Client (scraping + notificações) ───────────────────────
+httpx>=0.27.0
+
+# ── Scraping ────────────────────────────────────────────────────
+beautifulsoup4>=4.12.0
+lxml>=5.2.0
+selectolax>=0.3.21
+# Renderização de páginas com JS pesado (Google Hotels, Booking).
+# Após instalar, rode: playwright install chromium
+playwright>=1.45.0
+# Fonte ÚNICA de voos: wrapper Python da API interna do Google Flights.
+fast-flights>=2.0
+# Scraper de Google Hotels — versão pinada (autor sem repo público).
+fast-hotels==0.2.1
+
+# ── Agente de Oportunidades (framework Agno) ────────────────────
+# O Agno orquestra o LLM e a saída estruturada do agente.
+agno>=2.0.0
+# SDKs dos modelos — instale conforme o AGENT_PROVIDER escolhido.
+google-genai>=0.8.0      # provider gemini (padrão)
+anthropic>=0.40.0        # provider anthropic
+openai>=1.50.0           # provider openai
+ollama>=0.3.0            # provider ollama (modelos locais)
+
+# ── Autenticação e Segurança ─────────────────────────────────────
+PyJWT>=2.8.0
+bcrypt>=4.1.0
+python-multipart>=0.0.9
+
+# ── Templates ───────────────────────────────────────────────────
+jinja2>=3.1.0
+
+# ── Utilidades ──────────────────────────────────────────────────
+python-dotenv>=1.0.0
+orjson>=3.10.0
+
+# ── Dev / Testes ────────────────────────────────────────────────
+pytest>=8.2.0
+pytest-asyncio>=0.23.0
+httpx  # já listado acima, necessário para TestClient
+
+agno
+ollama
+playwright

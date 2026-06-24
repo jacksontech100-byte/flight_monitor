@@ -1,0 +1,10 @@
+[project]
+name = "flight-monitor"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fast-flights>=2.0",
+    "playwright>=1.60.0",
+]

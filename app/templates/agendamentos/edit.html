@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Editar Agendamento – Flight Monitor{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto" x-data="editForm()">
+    <div class="mb-6">
+        <a href="/agendamentos/{{ agendamento.id }}" class="text-blue-600 hover:text-blue-500 text-sm">← Voltar</a>
+    </div>
+
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Editar Agendamento</h1>
+
+        <form @submit.prevent="submit()" class="space-y-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Origem (IATA)</label>
+                    <input type="text" x-model="form.origem" required maxlength="3" minlength="3"
+                           class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 outline-none transition uppercase"
+                           @input="form.origem = form.origem.toUpperCase()">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Destino (IATA)</label>
+                    <input type="text" x-model="form.destino" required maxlength="3" minlength="3"
+                           class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 outline-none transition uppercase"
+                           @input="form.destino = form.destino.toUpperCase()">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Data de Ida</label>
+                    <input type="date" x-model="form.data_ida" required
+                           class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Data de Volta</label>
+                    <input type="date" x-model="form.data_volta"
+                           class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 outline-none transition">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Preço Máximo (R$)</label>
+                <input type="number" x-model="form.preco_maximo" step="0.01" min="0"
+                       class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 outline-none transition">
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Frequência de Verificação</label>
+                <select x-model="form.frequencia"
+                        class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 outline-none transition">
+                    <option value="180">A cada 3 horas</option>
+                    <option value="360">A cada 6 horas</option>
+                    <option value="540">A cada 9 horas</option>
+                    <option value="720">A cada 12 horas</option>
+                    <option value="1440">A cada 24 horas</option>
+                </select>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Mínimo de 3 horas entre as buscas.</p>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <input type="checkbox" x-model="form.ativo" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Agendamento ativo</label>
+            </div>
+
+            <p x-show="error" x-text="error" class="text-sm text-red-600" x-cloak></p>
+
+            <div class="flex space-x-3">
+                <button type="submit" :disabled="loading"
+                        class="flex-1 py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-medium rounded-lg transition">
+                    <span x-text="loading ? 'Salvando...' : 'Salvar Alterações'"></span>
+                </button>
+                <a href="/agendamentos/{{ agendamento.id }}" class="py-3 px-6 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function editForm() {
+    return {
+        form: {
+            origem: '{{ agendamento.origem }}',
+            destino: '{{ agendamento.destino }}',
+            data_ida: '{{ agendamento.data_ida.isoformat() }}',
+            data_volta: '{{ agendamento.data_volta.isoformat() if agendamento.data_volta else "" }}',
+            preco_maximo: {{ agendamento.preco_maximo or "null" }},
+            frequencia: {{ agendamento.frequencia }},
+            ativo: {{ 'true' if agendamento.ativo else 'false' }}
+        },
+        error: '',
+        loading: false,
+
+        async submit() {
+            this.loading = true; this.error = '';
+            const body = {...this.form};
+            body.frequencia = parseInt(body.frequencia);
+            if (!body.preco_maximo && body.preco_maximo !== 0) delete body.preco_maximo;
+            else body.preco_maximo = parseFloat(body.preco_maximo);
+            if (!body.data_volta) delete body.data_volta;
+            try {
+                const resp = await fetch('/api/v1/agendamentos/{{ agendamento.id }}', {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(body)
+                });
+                if (!resp.ok) {
+                    const d = await resp.json();
+                    this.error = d.detail || JSON.stringify(d);
+                    return;
+                }
+                window.location.href = '/agendamentos/{{ agendamento.id }}';
+            } catch(e) { this.error = 'Erro de conexão'; }
+            finally { this.loading = false; }
+        }
+    }
+}
+</script>
+{% endblock %}

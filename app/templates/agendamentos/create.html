@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Novo Agendamento – Flight Monitor{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto" x-data="createForm()">
+    <div class="mb-6">
+        <a href="/agendamentos" class="text-blue-600 hover:text-blue-500 text-sm">← Voltar aos agendamentos</a>
+    </div>
+
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Nova Busca de Passagens</h1>
+
+        <form @submit.prevent="submit()" class="space-y-6">
+            <!-- Origem / Destino (autocomplete de aeroportos) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Origem</label>
+                    <div class="relative" x-data="localAutocomplete('/api/v1/locais/aeroportos','code')"
+                         x-modelable="valor" x-model="form.origem" @click.outside="open=false">
+                        <input type="text" x-model="query" @input="onInput()" @focus="open = results.length>0"
+                               autocomplete="off" placeholder="Cidade ou aeroporto (ex.: São Paulo)"
+                               class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 outline-none transition">
+                        <span x-show="loading" x-cloak class="absolute right-3 top-3.5 text-xs text-gray-400">…</span>
+                        <div x-show="open" x-cloak class="absolute z-30 mt-1 w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-lg max-h-56 overflow-auto">
+                            <template x-for="item in results" :key="item.code + item.nome">
+                                <button type="button" @click="pick(item)" x-text="rotulo(item)"
+                                        class="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700"></button>
+                            </template>
+                        </div>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-400">Aeroporto: <span class="font-medium" x-text="form.origem || '—'"></span></p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Destino</label>
+                    <div class="relative" x-data="localAutocomplete('/api/v1/locais/aeroportos','code')"
+                         x-modelable="valor" x-model="form.destino" @click.outside="open=false">
+                        <input type="text" x-model="query" @input="onInput()" @focus="open = results.length>0"
+                               autocomplete="off" placeholder="Cidade ou aeroporto (ex.: Rio de Janeiro)"
+                               class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 outline-none transition">
+                        <span x-show="loading" x-cloak class="absolute right-3 top-3.5 text-xs text-gray-400">…</span>
+                        <div x-show="open" x-cloak class="absolute z-30 mt-1 w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-lg max-h-56 overflow-auto">
+                            <template x-for="item in results" :key="item.code + item.nome">
+                                <button type="button" @click="pick(item)" x-text="rotulo(item)"
+                                        class="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700"></button>
+                            </template>
+                        </div>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-400">Aeroporto: <span class="font-medium" x-text="form.destino || '—'"></span></p>
+                </div>
+            </div>
+
+            <!-- Datas -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Data de Ida</label>
+                    <input type="date" x-model="form.data_ida" required
+                           class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Data de Volta <span class="text-gray-400">(opcional)</span></label>
+                    <input type="date" x-model="form.data_volta"
+                           class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 outline-none transition">
+                </div>
+            </div>
+
+            <!-- Preço máximo -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Preço Máximo Desejado (R$) <span class="text-gray-400">(opcional)</span></label>
+                <input type="number" x-model="form.preco_maximo" step="0.01" min="0"
+                       class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 outline-none transition"
+                       placeholder="500.00">
+            </div>
+
+            <!-- Tipo -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Tipo de Busca</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label :class="form.tipo === 'imediato' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-300 dark:border-gray-600'"
+                           class="relative flex cursor-pointer rounded-lg border-2 p-4 transition">
+                        <input type="radio" x-model="form.tipo" value="imediato" class="sr-only">
+                        <div>
+                            <span class="text-lg">⚡</span>
+                            <p class="mt-1 font-medium text-gray-900 dark:text-white">Buscar Agora</p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Executa uma busca imediata</p>
+                        </div>
+                    </label>
+                    <label :class="form.tipo === 'recorrente' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-300 dark:border-gray-600'"
+                           class="relative flex cursor-pointer rounded-lg border-2 p-4 transition">
+                        <input type="radio" x-model="form.tipo" value="recorrente" class="sr-only">
+                        <div>
+                            <span class="text-lg">🔄</span>
+                            <p class="mt-1 font-medium text-gray-900 dark:text-white">Agendar</p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Busca recorrente automática</p>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Frequência (se recorrente) -->
+            <div x-show="form.tipo === 'recorrente'" x-cloak>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Frequência de Verificação</label>
+                <select x-model="form.frequencia"
+                        class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 outline-none transition">
+                    <option value="180" selected>A cada 3 horas</option>
+                    <option value="360">A cada 6 horas</option>
+                    <option value="540">A cada 9 horas</option>
+                    <option value="720">A cada 12 horas</option>
+                    <option value="1440">A cada 24 horas</option>
+                </select>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Mínimo de 3 horas entre as buscas.</p>
+            </div>
+
+            <p x-show="error" x-text="error" class="text-sm text-red-600" x-cloak></p>
+
+            <div class="flex space-x-3">
+                <button type="submit" :disabled="loading"
+                        class="flex-1 py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-medium rounded-lg transition flex items-center justify-center">
+                    <svg x-show="loading" class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Loading_spinner.svg/3840px-Loading_spinner.svg.png?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                    <span x-text="loading ? 'Criando...' : (form.tipo === 'imediato' ? '⚡ Buscar Agora' : '🔄 Agendar Busca')"></span>
+                </button>
+                <a href="/agendamentos" class="py-3 px-6 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function createForm() {
+    return {
+        form: {
+            origem: '',
+            destino: '',
+            data_ida: '',
+            data_volta: '',
+            preco_maximo: '',
+            tipo: 'recorrente',
+            frequencia: 180
+        },
+        error: '',
+        loading: false,
+
+        async submit() {
+            if (!this.form.origem || !this.form.destino) {
+                this.error = 'Selecione origem e destino a partir das sugestões.';
+                return;
+            }
+            this.loading = true; this.error = '';
+            const body = {...this.form};
+            body.frequencia = parseInt(body.frequencia);
+            if (!body.preco_maximo) delete body.preco_maximo;
+            else body.preco_maximo = parseFloat(body.preco_maximo);
+            if (!body.data_volta) delete body.data_volta;
+            try {
+                const resp = await fetch('/api/v1/agendamentos/', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(body)
+                });
+                if (!resp.ok) {
+                    const d = await resp.json();
+                    this.error = d.detail || JSON.stringify(d);
+                    return;
+                }
+                const data = await resp.json();
+                window.location.href = '/agendamentos/' + data.id;
+            } catch(e) { this.error = 'Erro de conexão'; }
+            finally { this.loading = false; }
+        }
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – Flight Monitor{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900 dark:text-white">Olá, {{ user.nome or 'Viajante' }}! 👋</h1>
+            <p class="mt-1 text-gray-600 dark:text-gray-400">Acompanhe seus monitoramentos de passagens</p>
+        </div>
+        <a href="/agendamentos/novo" class="inline-flex items-center px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition shadow-sm">
+            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Nova Busca
+        </a>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <div class="flex items-center">
+                <div class="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                    <span class="text-2xl">📋</span>
+                </div>
+                <div class="ml-4">
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Total Agendamentos</p>
+                    <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ stats.total }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <div class="flex items-center">
+                <div class="p-3 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                    <span class="text-2xl">✅</span>
+                </div>
+                <div class="ml-4">
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Ativos</p>
+                    <p class="text-2xl font-bold text-green-600">{{ stats.ativos }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <div class="flex items-center">
+                <div class="p-3 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg">
+                    <span class="text-2xl">⏰</span>
+                </div>
+                <div class="ml-4">
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Recorrentes</p>
+                    <p class="text-2xl font-bold text-yellow-600">{{ stats.recorrentes }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <div class="flex items-center">
+                <div class="p-3 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                    <span class="text-2xl">🔔</span>
+                </div>
+                <div class="ml-4">
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Imediatos</p>
+                    <p class="text-2xl font-bold text-purple-600">{{ stats.imediatos }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Agendamentos -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div class="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Agendamentos Recentes</h2>
+            <a href="/agendamentos" class="text-sm text-blue-600 hover:text-blue-500">Ver todos →</a>
+        </div>
+        <div class="divide-y divide-gray-200 dark:divide-gray-700">
+            {% if agendamentos %}
+            {% for ag in agendamentos[:5] %}
+            <div class="p-4 hover:bg-gray-50 dark:hover:bg-gray-750 flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                        <span class="text-lg">✈️</span>
+                    </div>
+                    <div>
+                        <p class="font-medium text-gray-900 dark:text-white">{{ ag.origem }} → {{ ag.destino }}</p>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">
+                            {{ ag.data_ida.strftime('%d/%m/%Y') }}
+                            {% if ag.data_volta %} – {{ ag.data_volta.strftime('%d/%m/%Y') }}{% endif %}
+                            {% if ag.preco_maximo %} · até R$ {{ "%.2f"|format(ag.preco_maximo) }}{% endif %}
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' if ag.ativo else 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400' }}">
+                        {{ 'Ativo' if ag.ativo else 'Inativo' }}
+                    </span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400' if ag.tipo == 'recorrente' else 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400' }}">
+                        {{ ag.tipo|capitalize }}
+                    </span>
+                    <a href="/agendamentos/{{ ag.id }}" class="text-blue-600 hover:text-blue-500 text-sm">Detalhes</a>
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="p-8 text-center text-gray-500 dark:text-gray-400">
+                <span class="text-4xl block mb-3">🔍</span>
+                <p>Nenhum agendamento ainda</p>
+                <a href="/agendamentos/novo" class="mt-3 inline-block text-blue-600 hover:text-blue-500 font-medium">Criar primeiro agendamento →</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

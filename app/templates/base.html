@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR" x-data="{ darkMode: localStorage.getItem('darkMode') === 'true' }" :class="{ 'dark': darkMode }">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{% block title %}Flight Monitor{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' }</script>
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.14.3/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+        .htmx-indicator { display: none; }
+        .htmx-request .htmx-indicator { display: inline-block; }
+        .htmx-request.htmx-indicator { display: inline-block; }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 min-h-screen text-gray-900 dark:text-gray-100" x-data="appData()" x-init="init()">
+    {% include "components/navbar.html" %}
+    {% include "components/toast.html" %}
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="border-t border-gray-200 dark:border-gray-700 mt-12">
+        <div class="max-w-7xl mx-auto px-4 py-6 text-center text-sm text-gray-500">
+            ✈️ Travel Deal Agent — Brasil &copy; 2026
+        </div>
+    </footer>
+
+    <script>
+    function appData() {
+        return {
+            toasts: [],
+            user: null,
+            init() {
+                // Ouvir eventos HTMX para toasts
+                document.body.addEventListener('showToast', (e) => {
+                    this.addToast(e.detail.message, e.detail.type || 'success');
+                });
+                // HTMX: após swap, verificar erros
+                document.body.addEventListener('htmx:responseError', (e) => {
+                    this.addToast('Erro ao processar requisição', 'error');
+                });
+                document.body.addEventListener('htmx:afterRequest', (e) => {
+                    const xhr = e.detail.xhr;
+                    if (xhr && xhr.status >= 400) {
+                        try {
+                            const data = JSON.parse(xhr.responseText);
+                            this.addToast(data.detail || 'Erro', 'error');
+                        } catch {
+                            this.addToast('Erro ao processar requisição', 'error');
+                        }
+                    }
+                });
+            },
+            addToast(message, type = 'success') {
+                const id = Date.now();
+                this.toasts.push({ id, message, type });
+                setTimeout(() => {
+                    this.toasts = this.toasts.filter(t => t.id !== id);
+                }, 5000);
+            },
+            removeToast(id) {
+                this.toasts = this.toasts.filter(t => t.id !== id);
+            }
+        }
+    }
+
+    // Componente de autocomplete de locais (aeroportos / cidades).
+    // Uso: <div x-data="localAutocomplete('/api/v1/locais/aeroportos','code')"
+    //           x-modelable="valor" x-model="form.origem"> ... </div>
+    function localAutocomplete(endpoint, valueField) {
+        return {
+            valor: '',          // valor exposto via x-modelable (código IATA ou cidade)
+            query: '',          // texto digitado / rótulo exibido
+            results: [],
+            open: false,
+            loading: false,
+            _timer: null,
+            rotulo(item) {
+                if (item.code) return item.cidade + ' – ' + item.nome + ' (' + item.code + ')';
+                return item.cidade + (item.pais ? ', ' + item.pais : '');
+            },
+            onInput() {
+                this.valor = '';
+                clearTimeout(this._timer);
+                const q = this.query.trim();
+                if (q.length < 2) { this.results = []; this.open = false; return; }
+                this._timer = setTimeout(() => this.search(q), 280);
+            },
+            async search(q) {
+                this.loading = true;
+                try {
+                    const r = await fetch(endpoint + '?q=' + encodeURIComponent(q));
+                    this.results = r.ok ? await r.json() : [];
+                } catch (e) { this.results = []; }
+                this.open = this.results.length > 0;
+                this.loading = false;
+            },
+            pick(item) {
+                this.valor = valueField === 'code' ? item.code : item.cidade;
+                this.query = this.rotulo(item);
+                this.results = [];
+                this.open = false;
+            }
+        }
+    }
+
+    // HTMX: enviar csrf token
+    document.body.addEventListener('htmx:configRequest', (e) => {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta) {
+            e.detail.headers['X-CSRF-Token'] = meta.content;
+        }
+    });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
