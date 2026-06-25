@@ -31,6 +31,10 @@ selectolax>=0.3.21
 playwright>=1.45.0
 # Fonte ÚNICA de voos: wrapper Python da API interna do Google Flights.
 fast-flights>=2.0
+# Cliente HTTP com impersonação de browser (já é dependência da fast-flights).
+# Importado direto em google_flights_fetch para injetar o cookie de
+# consentimento (GDPR) do Google em VMs com IP na UE.
+primp>=1.3.0
 # Scraper de Google Hotels — versão pinada (autor sem repo público).
 fast-hotels==0.2.1
 

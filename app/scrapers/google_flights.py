@@ -25,6 +25,7 @@ from fast_flights import (
 
 from app.config import get_settings
 from app.scrapers.base import BaseScraper, PassagemRaw
+from app.scrapers.google_flights_fetch import ConsentFetch
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -129,7 +130,10 @@ class GoogleFlightsScraper(BaseScraper):
             f"+to+{destino}+on+{data_ida.isoformat()}"
         )
 
-        resultados = get_flights(query, proxy=proxy)
+        # Fetcher com cookie de consentimento: evita o muro GDPR
+        # (consent.google.com) quando a VM tem IP na UE. O proxy é tratado
+        # dentro da integração, por isso não é passado em `proxy=`.
+        resultados = get_flights(query, integration=ConsentFetch(proxy))
 
         passagens: List[PassagemRaw] = []
         for f in resultados:
